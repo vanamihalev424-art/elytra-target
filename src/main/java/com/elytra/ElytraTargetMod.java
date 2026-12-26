@@ -9,6 +9,7 @@ import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Items;
 import net.minecraft.util.Hand;
+import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 public class ElytraTargetMod implements ClientModInitializer {
@@ -23,11 +24,15 @@ public class ElytraTargetMod implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        KeyBinding.Category CATEGORY = KeyBinding.Category.register(
+                Identifier.fromNamespaceAndPath("elytratarget", "main")
+        );
+
         toggleKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.elytratarget.toggle",
                 InputUtil.Type.KEYSYM,
                 GLFW.GLFW_KEY_R,
-                "category.elytratarget"
+                CATEGORY
         ));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -111,7 +116,7 @@ public class ElytraTargetMod implements ClientModInitializer {
         int slot = findFireworkSlot(client);
         if (slot == -1) return;
 
-        client.player.getInventory().selectedSlot = slot;
+        client.player.getInventory().setSelectedSlot(slot);
         client.interactionManager.interactItem(client.player, Hand.MAIN_HAND);
     }
 
