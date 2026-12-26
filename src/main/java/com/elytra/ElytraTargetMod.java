@@ -25,7 +25,7 @@ public class ElytraTargetMod implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         KeyBinding.Category CATEGORY = KeyBinding.Category.register(
-                Identifier.fromNamespaceAndPath("elytratarget", "main")
+                Identifier.of("elytratarget", "main")
         );
 
         toggleKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
@@ -47,7 +47,7 @@ public class ElytraTargetMod implements ClientModInitializer {
             }
 
             if (!enabled || client.player == null || client.world == null) return;
-            if (!client.player.isFallFlying()) return;
+            if (!client.player.isGliding()) return;
 
             PlayerEntity target = findClosestTarget(client);
             if (target == null) {
@@ -104,7 +104,7 @@ public class ElytraTargetMod implements ClientModInitializer {
     }
 
     private static boolean isUsingFirework(PlayerEntity target) {
-        if (!target.isFallFlying()) return false;
+        if (!target.isGliding()) return false;
         boolean holdingFirework = target.getMainHandStack().isOf(Items.FIREWORK_ROCKET)
                 || target.getOffHandStack().isOf(Items.FIREWORK_ROCKET);
         double speed = target.getVelocity().length();
