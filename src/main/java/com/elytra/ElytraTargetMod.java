@@ -17,6 +17,7 @@ public class ElytraTargetMod implements ClientModInitializer {
     private static boolean enabled = false;
 
     private static final double RANGE = 20.0;
+    private static final float TURN_SPEED = 0.35f;
 
     private static boolean lastTargetBoosting = false;
     private static long targetBoostStartTime = 0;
@@ -70,6 +71,8 @@ public class ElytraTargetMod implements ClientModInitializer {
                 return;
             }
 
+            rotateTo(client, target);
+
             boolean targetBoosting = isUsingFirework(target);
             long now = System.currentTimeMillis();
 
@@ -100,6 +103,33 @@ public class ElytraTargetMod implements ClientModInitializer {
             }
         }
         return best;
+    }
+
+    private static void rotateTo(MinecraftClient client, PlayerEntity target) {
+        double dx = target.getX() - client.player.getX();
+        double dy = (target.getY() + target.getEyeHeight(target.getPose()))
+                - (client.player.getY() + client.player.getEyeHeight(client.player.getPose()));
+        double dz = target.getZ() - client.player.getZ();
+        double distXZ = Math.sqrt(dx * dx + dz * dz);
+
+        float targetYaw = (float) (Math.toDegrees(Math.atan2(-dx, dz)));
+        float targetPitch = (float) (-Math.toDegrees(Math.atan2(dy, distXZ)));
+
+        float currentYaw = client.player.getYaw();
+        float currentPitch = client.player.getPitch();
+
+        float newYaw = currentYaw + angleDelta(currentYaw, targetYaw) * TURN_SPEED;
+        float newPitch = currentPitch + (targetPitch - currentPitch) * TURN_SPEED;
+
+        client.player.setYaw(newYaw);
+        client.player.setPitch(newPitch);
+    }
+
+    private static float angleDelta(float current, float target) {
+        float delta = target - current;
+        while (delta > 180) delta -= 360;
+        while (delta < -180) delta += 360;
+        return delta;
     }
 
     private static boolean isUsingFirework(PlayerEntity target) {
