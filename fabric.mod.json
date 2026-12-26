@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "elytratarget",
+  "version": "1.0.0",
+  "name": "Elytra Target",
+  "description": "Auto-follow elytra target and mirror firework timing.",
+  "authors": ["you"],
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.elytra.ElytraTargetMod"]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.1",
+    "minecraft": "1.21.11",
+    "fabric-api": "*"
+  }
+}
