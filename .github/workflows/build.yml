@@ -12,7 +12,7 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v3
         with:
-          gradle-version: '8.11'
+          gradle-version: '8.14'
       - run: gradle build
       - uses: actions/upload-artifact@v4
         with:
