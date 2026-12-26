@@ -10,6 +10,7 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Items;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
+import net.minecraft.entity.EntityPose;
 import org.lwjgl.glfw.GLFW;
 
 public class ElytraTargetMod implements ClientModInitializer {
@@ -24,15 +25,11 @@ public class ElytraTargetMod implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        KeyBinding.Category CATEGORY = KeyBinding.Category.register(
-                Identifier.fromNamespaceAndPath("elytratarget", "main")
-        );
-
         toggleKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.elytratarget.toggle",
                 InputUtil.Type.KEYSYM,
                 GLFW.GLFW_KEY_R,
-                CATEGORY
+                "category.elytratarget"
         ));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -47,7 +44,7 @@ public class ElytraTargetMod implements ClientModInitializer {
             }
 
             if (!enabled || client.player == null || client.world == null) return;
-            if (!client.player.isFallFlying()) return;
+            if (client.player.getPose() != EntityPose.FALL_FLYING) return;
 
             PlayerEntity target = findClosestTarget(client);
             if (target == null) {
@@ -104,7 +101,7 @@ public class ElytraTargetMod implements ClientModInitializer {
     }
 
     private static boolean isUsingFirework(PlayerEntity target) {
-        if (!target.isFallFlying()) return false;
+        if (target.getPose() != EntityPose.FALL_FLYING) return false;
         boolean holdingFirework = target.getMainHandStack().isOf(Items.FIREWORK_ROCKET)
                 || target.getOffHandStack().isOf(Items.FIREWORK_ROCKET);
         double speed = target.getVelocity().length();
