@@ -23,9 +23,10 @@ public class ElytraTargetMod implements ClientModInitializer {
     private static boolean extraShotDone = false;
 
     @Override
-    KeyBinding.Category CATEGORY = KeyBinding.Category.create(
-        Identifier.of("elytratarget", "main")
-);
+    public void onInitializeClient() {
+        KeyBinding.Category CATEGORY = KeyBinding.Category.create(
+                Identifier.of("elytratarget", "main")
+        );
 
         toggleKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.elytratarget.toggle",
