@@ -17,7 +17,10 @@ public class ElytraTargetMod implements ClientModInitializer {
     private static boolean enabled = false;
 
     private static final double RANGE = 20.0;
-    private static final float TURN_SPEED = 0.35f;
+    private static final float TURN_SPEED = 0.18f;
+    private static final float MAX_TURN_PER_TICK = 4.0f;
+    private static final float DEAD_ZONE = 2.0f;
+    private static final double PREDICTION_TICKS = 4.0;
 
     private static boolean lastTargetBoosting = false;
     private static long targetBoostStartTime = 0;
@@ -43,10 +46,10 @@ public class ElytraTargetMod implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (toggleKey.wasPressed()) {
                 enabled = !enabled;
-                if (client.player != null) {
-                    client.player.sendMessage(
+                if (client.player != null && client.inGameHud != null) {
+                    client.inGameHud.setOverlayMessage(
                             net.minecraft.text.Text.literal("Elytra Target: " + (enabled ? "ON" : "OFF")),
-                            true
+                            false
                     );
                 }
             }
@@ -54,9 +57,7 @@ public class ElytraTargetMod implements ClientModInitializer {
             if (!enabled || client.player == null || client.world == null) return;
 
             if (!client.player.isGliding()) {
-                if (waitingToSwitchBack) {
-                    switchBack(client);
-                }
+                if (waitingToSwitchBack) switchBack(client);
                 return;
             }
 
@@ -106,10 +107,14 @@ public class ElytraTargetMod implements ClientModInitializer {
     }
 
     private static void rotateTo(MinecraftClient client, PlayerEntity target) {
-        double dx = target.getX() - client.player.getX();
-        double dy = (target.getY() + target.getEyeHeight(target.getPose()))
+        double px = target.getX() + target.getVelocity().x * PREDICTION_TICKS;
+        double py = target.getY() + target.getVelocity().y * PREDICTION_TICKS;
+        double pz = target.getZ() + target.getVelocity().z * PREDICTION_TICKS;
+
+        double dx = px - client.player.getX();
+        double dy = (py + target.getEyeHeight(target.getPose()))
                 - (client.player.getY() + client.player.getEyeHeight(client.player.getPose()));
-        double dz = target.getZ() - client.player.getZ();
+        double dz = pz - client.player.getZ();
         double distXZ = Math.sqrt(dx * dx + dz * dz);
 
         float targetYaw = (float) (Math.toDegrees(Math.atan2(-dx, dz)));
@@ -118,11 +123,16 @@ public class ElytraTargetMod implements ClientModInitializer {
         float currentYaw = client.player.getYaw();
         float currentPitch = client.player.getPitch();
 
-        float newYaw = currentYaw + angleDelta(currentYaw, targetYaw) * TURN_SPEED;
-        float newPitch = currentPitch + (targetPitch - currentPitch) * TURN_SPEED;
+        float yawDiff = angleDelta(currentYaw, targetYaw);
+        float pitchDiff = targetPitch - currentPitch;
 
-        client.player.setYaw(newYaw);
-        client.player.setPitch(newPitch);
+        if (Math.abs(yawDiff) < DEAD_ZONE && Math.abs(pitchDiff) < DEAD_ZONE) return;
+
+        float stepYaw = clamp(yawDiff * TURN_SPEED, -MAX_TURN_PER_TICK, MAX_TURN_PER_TICK);
+        float stepPitch = clamp(pitchDiff * TURN_SPEED, -MAX_TURN_PER_TICK, MAX_TURN_PER_TICK);
+
+        client.player.setYaw(currentYaw + stepYaw);
+        client.player.setPitch(clamp(currentPitch + stepPitch, -90f, 90f));
     }
 
     private static float angleDelta(float current, float target) {
@@ -130,6 +140,10 @@ public class ElytraTargetMod implements ClientModInitializer {
         while (delta > 180) delta -= 360;
         while (delta < -180) delta += 360;
         return delta;
+    }
+
+    private static float clamp(float value, float min, float max) {
+        return Math.max(min, Math.min(max, value));
     }
 
     private static boolean isUsingFirework(PlayerEntity target) {
