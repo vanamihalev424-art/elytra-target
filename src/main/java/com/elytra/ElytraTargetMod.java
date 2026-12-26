@@ -24,7 +24,7 @@ public class ElytraTargetMod implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        KeyMapping.Category CATEGORY = KeyMapping.Category.register(
+        KeyBinding.Category CATEGORY = KeyBinding.Category.register(
                 Identifier.of("elytratarget", "main")
         );
 
