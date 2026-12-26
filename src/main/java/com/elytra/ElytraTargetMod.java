@@ -22,6 +22,10 @@ public class ElytraTargetMod implements ClientModInitializer {
     private static long targetBoostStartTime = 0;
     private static boolean extraShotDone = false;
 
+    private static int previousSlot = -1;
+    private static long fireworkSwitchTime = 0;
+    private static boolean waitingToSwitchBack = false;
+
     @Override
     public void onInitializeClient() {
         KeyBinding.Category CATEGORY = KeyBinding.Category.create(
@@ -47,7 +51,17 @@ public class ElytraTargetMod implements ClientModInitializer {
             }
 
             if (!enabled || client.player == null || client.world == null) return;
-            if (!client.player.isGliding()) return;
+
+            if (!client.player.isGliding()) {
+                if (waitingToSwitchBack) {
+                    switchBack(client);
+                }
+                return;
+            }
+
+            if (waitingToSwitchBack && System.currentTimeMillis() - fireworkSwitchTime > 1000) {
+                switchBack(client);
+            }
 
             PlayerEntity target = findClosestTarget(client);
             if (target == null) {
@@ -55,8 +69,6 @@ public class ElytraTargetMod implements ClientModInitializer {
                 extraShotDone = false;
                 return;
             }
-
-            rotateTo(client, target);
 
             boolean targetBoosting = isUsingFirework(target);
             long now = System.currentTimeMillis();
@@ -90,19 +102,6 @@ public class ElytraTargetMod implements ClientModInitializer {
         return best;
     }
 
-    private static void rotateTo(MinecraftClient client, PlayerEntity target) {
-        double dx = target.getX() - client.player.getX();
-        double dy = (target.getY() + target.getEyeHeight(target.getPose())) - (client.player.getY() + client.player.getEyeHeight(client.player.getPose()));
-        double dz = target.getZ() - client.player.getZ();
-        double distXZ = Math.sqrt(dx * dx + dz * dz);
-
-        float yaw = (float) (Math.toDegrees(Math.atan2(-dx, dz)));
-        float pitch = (float) (-Math.toDegrees(Math.atan2(dy, distXZ)));
-
-        client.player.setYaw(yaw);
-        client.player.setPitch(pitch);
-    }
-
     private static boolean isUsingFirework(PlayerEntity target) {
         if (!target.isGliding()) return false;
         boolean holdingFirework = target.getMainHandStack().isOf(Items.FIREWORK_ROCKET)
@@ -113,11 +112,31 @@ public class ElytraTargetMod implements ClientModInitializer {
 
     private static void useFirework(MinecraftClient client) {
         if (client.player == null || client.interactionManager == null) return;
+
+        if (client.player.getOffHandStack().isOf(Items.FIREWORK_ROCKET)) {
+            client.interactionManager.interactItem(client.player, Hand.OFF_HAND);
+            return;
+        }
+
         int slot = findFireworkSlot(client);
         if (slot == -1) return;
 
+        if (previousSlot == -1) {
+            previousSlot = client.player.getInventory().getSelectedSlot();
+        }
+
         client.player.getInventory().setSelectedSlot(slot);
         client.interactionManager.interactItem(client.player, Hand.MAIN_HAND);
+
+        waitingToSwitchBack = true;
+        fireworkSwitchTime = System.currentTimeMillis();
+    }
+
+    private static void switchBack(MinecraftClient client) {
+        if (client.player == null || previousSlot == -1) return;
+        client.player.getInventory().setSelectedSlot(previousSlot);
+        previousSlot = -1;
+        waitingToSwitchBack = false;
     }
 
     private static int findFireworkSlot(MinecraftClient client) {
