@@ -54,7 +54,7 @@ public class ClickGuiScreen extends Screen {
         for (Module m : modules) {
             boolean on = m.isEnabled();
             context.fill(modX + 6, my, modX + modW - 6, my + modH, on ? MODULE_ON : MODULE_OFF);
-            context.drawBorder(modX + 6, my, modW - 12, modH, on ? ACCENT : PANEL_BORDER);
+            drawBorder(context, modX + 6, my, modW - 12, modH, on ? ACCENT : PANEL_BORDER);
             context.drawText(this.textRenderer, m.getName(), modX + 14, my + 7, on ? TEXT : TEXT_DIM, false);
             context.drawText(this.textRenderer, on ? "ON" : "OFF", modX + modW - 40, my + 7, on ? ACCENT : TEXT_DIM, false);
             my += modH + 6;
@@ -68,7 +68,14 @@ public class ClickGuiScreen extends Screen {
 
     private void drawPanel(DrawContext context, int x, int y, int w, int h) {
         context.fill(x, y, x + w, y + h, PANEL_BG);
-        context.drawBorder(x, y, w, h, PANEL_BORDER);
+        drawBorder(context, x, y, w, h, PANEL_BORDER);
+    }
+
+    private void drawBorder(DrawContext context, int x, int y, int w, int h, int color) {
+        context.fill(x, y, x + w, y + 1, color);
+        context.fill(x, y + h - 1, x + w, y + h, color);
+        context.fill(x, y, x + 1, y + h, color);
+        context.fill(x + w - 1, y, x + w, y + h, color);
     }
 
     @Override
