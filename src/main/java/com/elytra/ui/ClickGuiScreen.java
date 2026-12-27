@@ -14,13 +14,34 @@ public class ClickGuiScreen extends Screen {
     private final ModuleManager manager;
     private Category selectedCategory = Category.COMBAT;
 
-    private static final int PANEL_BG = 0xEE0E0E12;
-    private static final int PANEL_BORDER = 0xFF2A2A35;
+    private long openTime = 0;
+
+    // Полупрозрачные цвета
+    private static final int OVERLAY = 0x77000000;
+    private static final int PANEL_BG = 0xB80C0C12;
+    private static final int PANEL_BG_TOP = 0xCC15151F;
+    private static final int PANEL_BORDER = 0x44FFFFFF;
     private static final int ACCENT = 0xFF9B5CFF;
+    private static final int ACCENT_SOFT = 0x339B5CFF;
+    private static final int ACCENT_HOVER = 0x559B5CFF;
     private static final int TEXT = 0xFFFFFFFF;
     private static final int TEXT_DIM = 0xFF8A8A99;
-    private static final int MODULE_OFF = 0xEE1A1A22;
-    private static final int MODULE_ON = 0xEE2A1A4A;
+    private static final int TEXT_MUTED = 0xFF555566;
+    private static final int MODULE_OFF = 0x9914141C;
+    private static final int MODULE_ON = 0xAA2A1A4A;
+    private static final int MODULE_HOVER = 0x33FFFFFF;
+
+    private static final int CAT_X = 40;
+    private static final int CAT_Y = 50;
+    private static final int CAT_W = 140;
+    private static final int CAT_H = 280;
+    private static final int CAT_ITEM_H = 30;
+
+    private static final int MOD_X = CAT_X + CAT_W + 12;
+    private static final int MOD_Y = 50;
+    private static final int MOD_W = 240;
+    private static final int MOD_H = 26;
+    private static final int MOD_GAP = 6;
 
     public ClickGuiScreen(ModuleManager manager) {
         super(Text.literal("Singularity"));
@@ -28,80 +49,188 @@ public class ClickGuiScreen extends Screen {
     }
 
     @Override
+    public void init() {
+        openTime = System.currentTimeMillis();
+    }
+
+    private float getOpenProgress() {
+        long elapsed = System.currentTimeMillis() - openTime;
+        float p = Math.min(1f, elapsed / 220f);
+        return 1f - (1f - p) * (1f - p); // ease-out
+    }
+
+    @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        context.fill(0, 0, this.width, this.height, 0x99000000);
+        float progress = getOpenProgress();
+        int alphaMask = (int) (progress * 255) << 24;
 
-        int catX = 40, catY = 50, catW = 130, catH = 240;
-        drawPanel(context, catX, catY, catW, catH);
+        // Затемнение фона с анимацией
+        context.fill(0, 0, this.width, this.height, (OVERLAY & 0x00FFFFFF) | alphaMask);
 
-        int y = catY + 14;
-        for (Category cat : Category.values()) {
-            boolean selected = cat == selectedCategory;
-            if (selected) {
-                context.fill(catX + 6, y - 4, catX + catW - 6, y + 14, 0x339B5CFF);
-                context.fill(catX + 6, y - 4, catX + 8, y + 14, ACCENT);
-            }
-            context.drawText(this.textRenderer, cat.getName(), catX + 16, y, selected ? ACCENT : TEXT, false);
-            y += 28;
-        }
+        // Заголовок
+        drawHeader(context, progress);
 
-        int modX = catX + catW + 12, modY = 50, modW = 190, modH = 22;
+        // Левая панель — категории
+        drawGlassPanel(context, CAT_X, CAT_Y, CAT_W, CAT_H, progress);
+        drawCategories(context, mouseX, mouseY);
+
+        // Правая панель — модули
         List<Module> modules = manager.getByCategory(selectedCategory);
-        int totalH = Math.max(60, modules.size() * (modH + 6) + 12);
-        drawPanel(context, modX, modY, modW, totalH);
+        int totalH = Math.max(80, modules.size() * (MOD_H + MOD_GAP) + 28);
+        drawGlassPanel(context, MOD_X, MOD_Y, MOD_W, totalH, progress);
+        drawModules(context, modules, mouseX, mouseY);
 
-        int my = modY + 10;
-        for (Module m : modules) {
-            boolean on = m.isEnabled();
-            context.fill(modX + 6, my, modX + modW - 6, my + modH, on ? MODULE_ON : MODULE_OFF);
-            drawBorder(context, modX + 6, my, modW - 12, modH, on ? ACCENT : PANEL_BORDER);
-            context.drawText(this.textRenderer, m.getName(), modX + 14, my + 7, on ? TEXT : TEXT_DIM, false);
-            context.drawText(this.textRenderer, on ? "ON" : "OFF", modX + modW - 40, my + 7, on ? ACCENT : TEXT_DIM, false);
-            my += modH + 6;
-        }
-
-        context.drawText(this.textRenderer, "Singularity", 40, 28, ACCENT, false);
-        context.drawText(this.textRenderer, "v0.1", 40 + this.textRenderer.getWidth("Singularity") + 6, 28, TEXT_DIM, false);
+        // Подвал
+        drawFooter(context, modules);
 
         super.render(context, mouseX, mouseY, delta);
     }
 
-    private void drawPanel(DrawContext context, int x, int y, int w, int h) {
-        context.fill(x, y, x + w, y + h, PANEL_BG);
-        drawBorder(context, x, y, w, h, PANEL_BORDER);
+    private void drawHeader(DrawContext context, float progress) {
+        int titleColor = applyAlpha(ACCENT, progress);
+        int versionColor = applyAlpha(TEXT_DIM, progress);
+
+        context.drawText(this.textRenderer, "Singularity", CAT_X, 26, titleColor, false);
+        int titleWidth = this.textRenderer.getWidth("Singularity");
+        context.drawText(this.textRenderer, "v0.1", CAT_X + titleWidth + 8, 26, versionColor, false);
+
+        // Декоративная линия под заголовком
+        context.fill(CAT_X, 42, CAT_X + CAT_W + 12 + MOD_W, 43, applyAlpha(ACCENT_SOFT, progress));
     }
 
-    private void drawBorder(DrawContext context, int x, int y, int w, int h, int color) {
+    private void drawGlassPanel(DrawContext context, int x, int y, int w, int h, float progress) {
+        int bg = applyAlpha(PANEL_BG, progress);
+        int bgTop = applyAlpha(PANEL_BG_TOP, progress);
+        int border = applyAlpha(PANEL_BORDER, progress);
+
+        context.fill(x, y, x + w, y + h, bg);
+        context.fillGradient(x, y, x + w, y + h / 2, bgTop, 0x00000000);
+
+        drawRoundedBorder(context, x, y, w, h, border);
+    }
+
+    private void drawCategories(DrawContext context, int mouseX, int mouseY) {
+        int y = CAT_Y + 16;
+        for (Category cat : Category.values()) {
+            boolean selected = cat == selectedCategory;
+            boolean hovered = isHovered(mouseX, mouseY, CAT_X + 6, y - 6, CAT_W - 12, CAT_ITEM_H - 4);
+
+            if (selected) {
+                context.fill(CAT_X + 6, y - 6, CAT_X + CAT_W - 6, y + CAT_ITEM_H - 10, ACCENT_SOFT);
+                context.fill(CAT_X + 6, y - 6, CAT_X + 8, y + CAT_ITEM_H - 10, ACCENT);
+            } else if (hovered) {
+                context.fill(CAT_X + 6, y - 6, CAT_X + CAT_W - 6, y + CAT_ITEM_H - 10, ACCENT_HOVER);
+            }
+
+            String label = getCategoryIcon(cat) + "  " + cat.getName();
+            context.drawText(this.textRenderer, label, CAT_X + 16, y, selected ? ACCENT : (hovered ? TEXT : TEXT_DIM), false);
+
+            y += CAT_ITEM_H;
+        }
+    }
+
+    private String getCategoryIcon(Category cat) {
+        return switch (cat) {
+            case COMBAT -> "⚔";
+            case MOVEMENT -> "➤";
+            case VISUAL -> "◉";
+            case PLAYER -> "☺";
+            case MISC -> "⚙";
+        };
+    }
+
+    private void drawModules(DrawContext context, List<Module> modules, int mouseX, int mouseY) {
+        if (modules.isEmpty()) {
+            context.drawText(this.textRenderer, "No modules in this category", MOD_X + 16, MOD_Y + 18, TEXT_MUTED, false);
+            return;
+        }
+
+        int my = MOD_Y + 14;
+        for (Module m : modules) {
+            boolean on = m.isEnabled();
+            boolean hovered = isHovered(mouseX, mouseY, MOD_X + 8, my, MOD_W - 16, MOD_H);
+
+            int bg = on ? MODULE_ON : MODULE_OFF;
+            context.fill(MOD_X + 8, my, MOD_X + MOD_W - 8, my + MOD_H, bg);
+
+            if (hovered) {
+                context.fill(MOD_X + 8, my, MOD_X + MOD_W - 8, my + MOD_H, MODULE_HOVER);
+            }
+
+            drawRoundedBorder(context, MOD_X + 8, my, MOD_W - 16, MOD_H, on ? ACCENT : PANEL_BORDER);
+
+            context.drawText(this.textRenderer, m.getName(), MOD_X + 18, my + 9, on ? TEXT : TEXT_DIM, false);
+
+            String state = on ? "ON" : "OFF";
+            int stateColor = on ? ACCENT : TEXT_MUTED;
+            int stateWidth = this.textRenderer.getWidth(state);
+            context.drawText(this.textRenderer, state, MOD_X + MOD_W - 20 - stateWidth, my + 9, stateColor, false);
+
+            my += MOD_H + MOD_GAP;
+        }
+    }
+
+    private void drawFooter(DrawContext context, List<Module> modules) {
+        int enabled = 0;
+        for (Module m : modules) if (m.isEnabled()) enabled++;
+
+        String footer = "Modules: " + modules.size() + "   Enabled: " + enabled + "   Right-click: close";
+        context.drawText(this.textRenderer, footer, CAT_X, this.height - 24, TEXT_MUTED, false);
+    }
+
+    private void drawRoundedBorder(DrawContext context, int x, int y, int w, int h, int color) {
         context.fill(x, y, x + w, y + 1, color);
         context.fill(x, y + h - 1, x + w, y + h, color);
         context.fill(x, y, x + 1, y + h, color);
         context.fill(x + w - 1, y, x + w, y + h, color);
+
+        // Псевдо-скругление углов
+        context.fill(x, y, x + 2, y + 2, 0x00000000);
+        context.fill(x + w - 2, y, x + w, y + 2, 0x00000000);
+        context.fill(x, y + h - 2, x + 2, y + h, 0x00000000);
+        context.fill(x + w - 2, y + h - 2, x + w, y + h, 0x00000000);
+    }
+
+    private boolean isHovered(double mx, double my, int x, int y, int w, int h) {
+        return mx >= x && mx <= x + w && my >= y && my <= y + h;
+    }
+
+    private int applyAlpha(int color, float progress) {
+        int a = (color >>> 24) & 0xFF;
+        int newA = (int) (a * progress);
+        return (color & 0x00FFFFFF) | (newA << 24);
     }
 
     @Override
     public boolean mouseClicked(Click click, boolean doubled) {
         double mouseX = click.x();
         double mouseY = click.y();
+        int button = click.button();
 
-        int catX = 40, catY = 50, catW = 130;
-        int y = catY + 14;
+        if (button == 1) { // ПКМ — закрыть
+            this.close();
+            return true;
+        }
+
+        // Клик по категориям
+        int y = CAT_Y + 16;
         for (Category cat : Category.values()) {
-            if (mouseX >= catX && mouseX <= catX + catW && mouseY >= y - 4 && mouseY <= y + 14) {
+            if (isHovered(mouseX, mouseY, CAT_X + 6, y - 6, CAT_W - 12, CAT_ITEM_H - 4)) {
                 selectedCategory = cat;
                 return true;
             }
-            y += 28;
+            y += CAT_ITEM_H;
         }
 
-        int modX = catX + catW + 12, modY = 50, modW = 190, modH = 22;
+        // Клик по модулям
         List<Module> modules = manager.getByCategory(selectedCategory);
-        int my = modY + 10;
+        int my = MOD_Y + 14;
         for (Module m : modules) {
-            if (mouseX >= modX + 6 && mouseX <= modX + modW - 6 && mouseY >= my && mouseY <= my + modH) {
+            if (isHovered(mouseX, mouseY, MOD_X + 8, my, MOD_W - 16, MOD_H)) {
                 m.toggle();
                 return true;
             }
-            my += modH + 6;
+            my += MOD_H + MOD_GAP;
         }
 
         return super.mouseClicked(click, doubled);
