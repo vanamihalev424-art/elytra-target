@@ -3,6 +3,7 @@ package com.elytra.ui;
 import com.elytra.Category;
 import com.elytra.Module;
 import com.elytra.ModuleManager;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
@@ -71,7 +72,10 @@ public class ClickGuiScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(Click click, boolean doubled) {
+        double mouseX = click.x();
+        double mouseY = click.y();
+
         int catX = 40, catY = 50, catW = 130;
         int y = catY + 14;
         for (Category cat : Category.values()) {
@@ -93,7 +97,7 @@ public class ClickGuiScreen extends Screen {
             my += modH + 6;
         }
 
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(click, doubled);
     }
 
     @Override
